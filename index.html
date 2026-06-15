@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>GEOMÉTRICA · La Cámara Oculta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #0a0e1a;
+    --bg-panel:  #141a2e;
+    --bg-card:   #1e2542;
+    --bg-card-2: #262e54;
+    --gold:      #f5b94e;
+    --gold-soft: #f5b94e22;
+    --cyan:      #4dd4e8;
+    --cyan-soft: #4dd4e822;
+    --coral:     #ff6b5b;
+    --mint:      #7ee3a8;
+    --purple:    #b18df7;
+    --text:      #e8e3d4;
+    --text-dim:  #8a8fa8;
+    --border:    #2d3650;
+    --shadow-gold: 0 0 40px #f5b94e55, 0 0 80px #f5b94e22;
+    --shadow-cyan: 0 0 40px #4dd4e855, 0 0 80px #4dd4e822;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+
+  html,body{
+    height:100%;
+    overflow:hidden;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* Ambient temple background */
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%, #1f2640 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, #2a1e1e 0%, transparent 70%),
+      linear-gradient(180deg, var(--bg) 0%, #07080f 100%);
+    z-index:-2;
+  }
+  /* Subtle noise / particles */
+  body::after{
+    content:"";
+    position:fixed;inset:0;
+    background-image:
+      radial-gradient(circle at 20% 30%, var(--gold-soft) 1px, transparent 1px),
+      radial-gradient(circle at 75% 80%, var(--cyan-soft) 1px, transparent 1px),
+      radial-gradient(circle at 60% 20%, var(--gold-soft) 1px, transparent 1px);
+    background-size: 250px 250px, 300px 300px, 200px 200px;
+    pointer-events:none;
+    opacity:.6;
+    z-index:-1;
+  }
+
+  /* ====================== APP ====================== */
+  #app{
+    height:100vh;
+    width:100vw;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ====================== HUD ====================== */
+  .hud{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 28px;
+    background:linear-gradient(180deg, #0f1322 0%, #0a0e1a 100%);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 4px 20px #00000066;
+  }
+  .hud.hidden{display:none}
+  .hud-brand{
+    display:flex;align-items:center;gap:14px;
+  }
+  .hud-logo{
+    width:36px;height:36px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg, var(--gold), #d49a30);
+    border-radius:8px;
+    box-shadow:var(--shadow-gold);
+    font-family:'Archivo Black',sans-serif;
+    color:#1a1304;
+    font-size:18px;
+  }
+  .hud-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:14px;
+    letter-spacing:3px;
+    color:var(--text);
+  }
+  .hud-team{
+    font-size:12px;
+    color:var(--text-dim);
+    letter-spacing:1px;
+    text-transform:uppercase;
+  }
+  .hud-stats{
+    display:flex;gap:24px;
+    align-items:center;
+  }
+  .stat{
+    display:flex;flex-direction:column;align-items:flex-end;
+    min-width:80px;
+  }
+  .stat-label{
+    font-size:10px;
+    letter-spacing:2px;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    font-weight:600;
+  }
+  .stat-value{
+    font-family:'JetBrains Mono',monospace;
+    font-size:22px;
+    font-weight:700;
+    color:var(--gold);
+    line-height:1.1;
+  }
+  .stat-value.cyan{color:var(--cyan)}
+  .stat-value.coral{color:var(--coral)}
+
+  /* Progress dots */
+  .progress-trail{
+    display:flex;gap:8px;align-items:center;
+  }
+  .trail-dot{
+    width:14px;height:14px;
+    border:2px solid var(--border);
+    border-radius:50%;
+    background:transparent;
+    transition:all .4s ease;
+  }
+  .trail-dot.done{
+    background:var(--mint);
+    border-color:var(--mint);
+    box-shadow:0 0 12px var(--mint);
+  }
+  .trail-dot.current{
+    background:var(--gold);
+    border-color:var(--gold);
+    box-shadow:var(--shadow-gold);
+    animation:pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{transform:scale(1)}
+    50%{transform:scale(1.2)}
+  }
+
+  /* ====================== STAGE ====================== */
+  .stage{
+    flex:1 1 auto;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:32px 24px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+  }
+  .stage-inner{
+    width:100%;
+    max-width:780px;
+    margin:auto 0;
+  }
+
+  /* ====================== INTRO ====================== */
+  .intro-wrap{
+    text-align:center;
+    padding:20px 0;
+  }
+  .intro-eyebrow{
+    font-size:11px;
+    letter-spacing:6px;
+    color:var(--cyan);
+    text-transform:uppercase;
+    font-weight:600;
+    margin-bottom:18px;
+  }
+  .intro-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:clamp(44px, 8vw, 78px);
+    line-height:.95;
+    letter-spacing:-2px;
+    background:linear-gradient(180deg, var(--gold) 0%, #c08020 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    margin-bottom:12px;
+    text-shadow:0 0 60px #f5b94e44;
+  }
+  .intro-sub{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:clamp(16px,2.5vw,22px);
+    color:var(--text);
+    margin-bottom:36px;
+    font-weight:500;
+  }
+  .intro-sub span{color:var(--cyan)}
+
+  .pyramid-art{
+    width:160px;
+    height:130px;
+    margin:0 auto 36px;
+    filter:drop-shadow(0 0 30px #f5b94e88);
+  }
+
+  .intro-form{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    max-width:440px;
+    margin:0 auto 28px;
+  }
+  .form-row{
+    display:flex;
+    gap:14px;
+  }
+  .form-row > *{flex:1}
+  .field{
+    background:var(--bg-card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:14px 18px;
+    color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    font-size:16px;
+    font-weight:500;
+    transition:all .2s;
+    width:100%;
+  }
+  .field:focus{
+    outline:none;
+    border-color:var(--gold);
+    background:var(--bg-card-2);
+    box-shadow:0 0 0 4px var(--gold-soft);
+  }
+  .field::placeholder{color:var(--text-dim)}
+
+  .btn{
+    cursor:pointer;
+    background:linear-gradient(180deg, var(--gold) 0%, #d49a30 100%);
+    color:#1a1304;
+    border:none;
+    border-radius:12px;
+    font-family:'Archivo Black',sans-serif;
+    font-size:18px;
+    letter-spacing:2px;
+    padding:18px 36px;
+    transition:all .15s;
+    box-shadow:var(--shadow-gold);
+    text-transform:uppercase;
+  }
+  .btn:hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 0 50px #f5b94e88, 0 0 100px #f5b94e44;
+  }
+  .btn:active:not(:disabled){transform:translateY(0)}
+  .btn:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+    box-shadow:none;
+  }
+  .btn.ghost{
+    background:transparent;
+    color:var(--text-dim);
+    border:1px solid var(--border);
+    box-shadow:none;
+    font-size:13px;
+    letter-spacing:1.5px;
+    padding:12px 22px;
+  }
+  .btn.ghost:hover:not(:disabled){
+    color:var(--text);
+    border-color:var(--text-dim);
+    transform:none;
+  }
+  .btn.cyan{
+    background:linear-gradient(180deg, var(--cyan) 0%, #2b9fb1 100%);
+    color:#06262d;
+    box-shadow:var(--shadow-cyan);
+  }
+  .btn.cyan:hover:not(:disabled){
+    box-shadow:0 0 50px #4dd4e888, 0 0 100px #4dd4e844;
+  }
+
+  /* ====================== MAP (chambers) ====================== */
+  .map-wrap{
+    text-align:center;
+  }
+  .map-header{
+    margin-bottom:36px;
+  }
+  .map-eyebrow{
+    font-size:11px;letter-spacing:5px;color:var(--cyan);
+    text-transform:uppercase;font-weight:600;margin-bottom:10px;
+  }
+  .map-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:clamp(28px,5vw,42px);
+    margin-bottom:10px;
+  }
+  .map-text{color:var(--text-dim);font-size:15px;max-width:520px;margin:0 auto}
+
+  .chambers{
+    display:grid;
+    grid-template-columns:repeat(2, 1fr);
+    gap:20px;
+    margin:36px 0;
+  }
+  @media(max-width:580px){
+    .chambers{grid-template-columns:1fr}
+  }
+
+  .chamber{
+    background:linear-gradient(160deg, var(--bg-card) 0%, var(--bg-card-2) 100%);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:24px;
+    text-align:left;
+    position:relative;
+    overflow:hidden;
+    transition:all .3s;
+  }
+  .chamber::before{
+    content:"";
+    position:absolute;
+    top:0;left:0;right:0;height:4px;
+    background:var(--gold);
+    opacity:.6;
+  }
+  .chamber.r2::before{background:var(--coral)}
+  .chamber.r3::before{background:var(--mint)}
+  .chamber.r4::before{background:var(--purple)}
+  .chamber.locked{
+    opacity:.4;
+    filter:grayscale(.5);
+  }
+  .chamber.current{
+    border-color:var(--gold);
+    box-shadow:var(--shadow-gold);
+    transform:scale(1.02);
+  }
+  .chamber.done{
+    border-color:var(--mint);
+  }
+  .chamber.done::after{
+    content:"✓";
+    position:absolute;top:18px;right:22px;
+    width:34px;height:34px;
+    background:var(--mint);
+    color:#0a3520;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:18px;
+    box-shadow:0 0 20px var(--mint);
+  }
+  .chamber-num{
+    font-family:'Archivo Black',sans-serif;
+    font-size:48px;
+    color:var(--gold);
+    line-height:1;
+    opacity:.8;
+  }
+  .chamber.r2 .chamber-num{color:var(--coral)}
+  .chamber.r3 .chamber-num{color:var(--mint)}
+  .chamber.r4 .chamber-num{color:var(--purple)}
+  .chamber-name{
+    font-family:'Archivo Black',sans-serif;
+    font-size:20px;
+    margin:6px 0 4px;
+  }
+  .chamber-desc{font-size:13px;color:var(--text-dim);margin-bottom:14px}
+  .chamber-meta{
+    display:flex;gap:14px;
+    font-size:12px;
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-weight:500;
+  }
+  .chamber-meta span{
+    background:#00000044;
+    padding:4px 10px;
+    border-radius:6px;
+  }
+
+  /* ====================== ROUND INTRO ====================== */
+  .round-intro{
+    text-align:center;
+    animation:slideUp .5s ease;
+  }
+  @keyframes slideUp{
+    from{opacity:0;transform:translateY(20px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  .round-num{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--cyan);
+    letter-spacing:4px;
+    margin-bottom:14px;
+  }
+  .round-big{
+    font-family:'Archivo Black',sans-serif;
+    font-size:clamp(40px,7vw,68px);
+    line-height:1;
+    margin-bottom:14px;
+    color:var(--gold);
+  }
+  .round-tagline{
+    font-size:18px;
+    color:var(--text-dim);
+    margin-bottom:32px;
+    max-width:520px;
+    margin-left:auto;margin-right:auto;
+  }
+  .round-info-grid{
+    display:flex;justify-content:center;gap:32px;
+    margin-bottom:36px;
+    flex-wrap:wrap;
+  }
+  .info-box{
+    text-align:center;
+  }
+  .info-box-num{
+    font-family:'Archivo Black',sans-serif;
+    font-size:36px;
+    color:var(--text);
+  }
+  .info-box-label{
+    font-size:11px;
+    letter-spacing:2px;
+    color:var(--text-dim);
+    text-transform:uppercase;
+  }
+
+  /* ====================== PROBLEM ====================== */
+  .problem-wrap{
+    width:100%;
+  }
+  .problem-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+  }
+  .problem-id{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    color:var(--text-dim);
+    letter-spacing:2px;
+  }
+  .problem-id strong{color:var(--gold);font-weight:700}
+  .problem-points{
+    background:var(--gold-soft);
+    color:var(--gold);
+    padding:6px 14px;
+    border-radius:8px;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:1px;
+  }
+
+  /* Per-problem timer bar */
+  .timer-bar-wrap{
+    height:6px;
+    background:#00000055;
+    border-radius:3px;
+    overflow:hidden;
+    margin-bottom:24px;
+    border:1px solid var(--border);
+  }
+  .timer-bar{
+    height:100%;
+    background:linear-gradient(90deg, var(--mint), var(--gold));
+    transition:width 1s linear;
+  }
+  .timer-bar.warn{
+    background:linear-gradient(90deg, var(--gold), var(--coral));
+  }
+  .timer-bar.crit{
+    background:var(--coral);
+    animation:flash .5s steps(2) infinite;
+  }
+  @keyframes flash{
+    0%,100%{opacity:1}
+    50%{opacity:.5}
+  }
+
+  .problem-card{
+    background:linear-gradient(165deg, var(--bg-card) 0%, var(--bg-panel) 100%);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:28px;
+    margin-bottom:20px;
+  }
+  .problem-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:22px;
+    margin-bottom:14px;
+    color:var(--text);
+  }
+  .problem-text{
+    font-size:17px;
+    line-height:1.55;
+    color:var(--text);
+    margin-bottom:18px;
+  }
+  .problem-text b{color:var(--gold)}
+  .problem-diagram{
+    display:flex;justify-content:center;
+    margin:18px 0;
+    padding:18px;
+    background:#00000033;
+    border-radius:12px;
+    border:1px solid var(--border);
+  }
+  .hint-box{
+    background:var(--cyan-soft);
+    border-left:3px solid var(--cyan);
+    border-radius:8px;
+    padding:12px 16px;
+    font-size:14px;
+    color:var(--text);
+    margin-top:14px;
+  }
+  .hint-box::before{
+    content:"💡 Pista — ";
+    font-weight:700;
+    color:var(--cyan);
+  }
+
+  /* Answer area */
+  .answer-row{
+    display:flex;
+    gap:12px;
+    align-items:stretch;
+    margin-top:8px;
+  }
+  .answer-input-wrap{
+    flex:1;
+    position:relative;
+  }
+  .answer-input{
+    width:100%;
+    background:var(--bg-card-2);
+    border:2px solid var(--border);
+    border-radius:14px;
+    padding:18px 70px 18px 22px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:24px;
+    font-weight:700;
+    color:var(--gold);
+    transition:all .2s;
+  }
+  .answer-input:focus{
+    outline:none;
+    border-color:var(--gold);
+    box-shadow:0 0 0 4px var(--gold-soft);
+  }
+  .answer-input.correct{
+    border-color:var(--mint);
+    color:var(--mint);
+    box-shadow:0 0 0 4px #7ee3a833;
+  }
+  .answer-input.wrong{
+    border-color:var(--coral);
+    color:var(--coral);
+    box-shadow:0 0 0 4px #ff6b5b33;
+    animation:shake .4s;
+  }
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-8px)}
+    75%{transform:translateX(8px)}
+  }
+  .answer-unit{
+    position:absolute;
+    right:18px;top:50%;transform:translateY(-50%);
+    color:var(--text-dim);
+    font-family:'JetBrains Mono',monospace;
+    font-size:18px;
+    pointer-events:none;
+  }
+  .tf-buttons{
+    display:flex;gap:12px;flex:1;
+  }
+  .tf-buttons button{
+    flex:1;
+    padding:22px;
+    background:var(--bg-card-2);
+    border:2px solid var(--border);
+    border-radius:14px;
+    color:var(--text);
+    font-family:'Archivo Black',sans-serif;
+    font-size:18px;
+    letter-spacing:2px;
+    cursor:pointer;
+    transition:all .2s;
+  }
+  .tf-buttons button:hover{
+    border-color:var(--gold);
+    background:var(--bg-card);
+  }
+  .tf-buttons button.selected.v{
+    border-color:var(--mint);
+    background:#7ee3a822;
+    color:var(--mint);
+  }
+  .tf-buttons button.selected.f{
+    border-color:var(--coral);
+    background:#ff6b5b22;
+    color:var(--coral);
+  }
+
+  .submit-btn{
+    background:linear-gradient(180deg, var(--gold) 0%, #d49a30 100%);
+    color:#1a1304;
+    border:none;
+    border-radius:14px;
+    padding:0 32px;
+    font-family:'Archivo Black',sans-serif;
+    font-size:14px;
+    letter-spacing:2px;
+    cursor:pointer;
+    transition:all .2s;
+    box-shadow:var(--shadow-gold);
+  }
+  .submit-btn:hover:not(:disabled){transform:translateY(-2px)}
+  .submit-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+
+  .problem-controls{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:18px;
+  }
+  .attempts{
+    font-size:13px;
+    color:var(--text-dim);
+    font-family:'JetBrains Mono',monospace;
+  }
+  .attempts span{color:var(--gold);font-weight:700}
+
+  /* Feedback flash overlay */
+  .flash{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    opacity:0;
+    z-index:50;
+    transition:opacity .15s;
+  }
+  .flash.show{opacity:1;animation:fadeOut .8s forwards}
+  .flash.correct{background:radial-gradient(circle, #7ee3a866 0%, transparent 60%)}
+  .flash.wrong{background:radial-gradient(circle, #ff6b5b66 0%, transparent 60%)}
+  @keyframes fadeOut{
+    0%{opacity:1}
+    100%{opacity:0}
+  }
+
+  .feedback-msg{
+    text-align:center;
+    padding:14px;
+    border-radius:12px;
+    margin-top:14px;
+    font-weight:600;
+    animation:slideUp .3s;
+  }
+  .feedback-msg.correct{
+    background:#7ee3a822;
+    color:var(--mint);
+    border:1px solid #7ee3a866;
+  }
+  .feedback-msg.wrong{
+    background:#ff6b5b22;
+    color:var(--coral);
+    border:1px solid #ff6b5b66;
+  }
+  .feedback-msg .pts{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:900;
+    font-size:18px;
+  }
+
+  /* ====================== ROUND RESULT ====================== */
+  .round-result{text-align:center}
+  .result-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:36px;
+    margin-bottom:12px;
+  }
+  .result-score{
+    font-family:'Archivo Black',sans-serif;
+    font-size:80px;
+    color:var(--gold);
+    line-height:1;
+    margin:24px 0;
+    text-shadow:0 0 30px #f5b94e66;
+  }
+  .result-score .max{
+    font-size:32px;
+    color:var(--text-dim);
+    font-weight:400;
+  }
+  .stars{
+    font-size:48px;
+    margin:18px 0 30px;
+    letter-spacing:8px;
+  }
+
+  /* ====================== FINAL ====================== */
+  .final-wrap{text-align:center;padding:20px 0}
+  .final-title{
+    font-family:'Archivo Black',sans-serif;
+    font-size:clamp(36px,6vw,56px);
+    margin-bottom:8px;
+    background:linear-gradient(180deg, var(--gold) 0%, #c08020 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .final-sub{
+    color:var(--text-dim);
+    margin-bottom:32px;
+    font-size:18px;
+  }
+  .final-total{
+    font-family:'Archivo Black',sans-serif;
+    font-size:clamp(72px,15vw,140px);
+    color:var(--gold);
+    line-height:1;
+    text-shadow:0 0 60px #f5b94e88;
+    margin:24px 0 8px;
+  }
+  .final-total .max{
+    font-size:.35em;
+    color:var(--text-dim);
+    font-weight:400;
+  }
+  .final-rank{
+    font-family:'Archivo Black',sans-serif;
+    font-size:26px;
+    letter-spacing:4px;
+    color:var(--cyan);
+    margin-bottom:36px;
+  }
+  .final-breakdown{
+    background:var(--bg-card);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:24px;
+    max-width:460px;
+    margin:0 auto 32px;
+  }
+  .breakdown-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:12px 0;
+    border-bottom:1px solid var(--border);
+    font-size:15px;
+  }
+  .breakdown-row:last-child{border:none;font-weight:700;padding-top:16px}
+  .breakdown-row span:last-child{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    color:var(--gold);
+  }
+  .confetti{
+    position:fixed;top:-10px;
+    font-size:20px;
+    pointer-events:none;
+    animation:fall 3s linear forwards;
+  }
+  @keyframes fall{
+    0%{transform:translateY(0) rotate(0deg);opacity:1}
+    100%{transform:translateY(100vh) rotate(720deg);opacity:0}
+  }
+
+  /* small helper */
+  .center-actions{
+    display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
+    margin-top:8px;
+  }
+
+  /* scrollbar */
+  .stage::-webkit-scrollbar{width:8px}
+  .stage::-webkit-scrollbar-track{background:transparent}
+  .stage::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud hidden" id="hud">
+    <div class="hud-brand">
+      <div class="hud-logo">G</div>
+      <div>
+        <div class="hud-title">GEOMÉTRICA</div>
+        <div class="hud-team" id="hudTeam">—</div>
+      </div>
+    </div>
+    <div class="hud-stats">
+      <div class="progress-trail" id="progressTrail"></div>
+      <div class="stat">
+        <div class="stat-label">Puntos</div>
+        <div class="stat-value" id="hudScore">0</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage"></main>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+/* ============================================================
+   GAME DATA
+   ============================================================ */
+const ROUNDS = [
+  {
+    id: 1,
+    name: "Calentamiento",
+    tagline: "Empezamos suave. Cuatro retos rápidos para afinar la mano.",
+    color: "gold",
+    timePerProblem: 120, // 2 min
+    problems: [
+      {
+        id: "R1.1",
+        title: "Prisma puro",
+        text: "Un <b>prisma recto de base cuadrada</b> tiene lado de la base <b>l = 5 m</b> y altura <b>h = 12 m</b>. Calcula su <b>área lateral</b>.",
+        type: "numeric",
+        answer: 240,
+        unit: "m²",
+        points: 2,
+        hint: "Área lateral del prisma = perímetro de la base × altura.",
+        diagram: () => svgPrism(5, 12, "m"),
+      },
+      {
+        id: "R1.2",
+        title: "Volumen del prisma",
+        text: "Un <b>prisma recto de base cuadrada</b> tiene lado <b>l = 8 m</b> y altura <b>h = 5 m</b>. Calcula su <b>volumen</b>.",
+        type: "numeric",
+        answer: 320,
+        unit: "m³",
+        points: 2,
+        hint: "Volumen del prisma = área de la base × altura. Base cuadrada → l² · h.",
+        diagram: () => svgPrism(8, 5, "m"),
+      },
+      {
+        id: "R1.3",
+        title: "Volumen de pirámide",
+        text: "Una <b>pirámide regular de base cuadrada</b> tiene lado <b>l = 6 m</b> y altura <b>H = 10 m</b>. Calcula su <b>volumen</b>.",
+        type: "numeric",
+        answer: 120,
+        unit: "m³",
+        points: 2,
+        hint: "Volumen de la pirámide = (área de la base × altura) / 3.",
+        diagram: () => svgPyramidH(6, 10),
+      },
+      {
+        id: "R1.4",
+        title: "Altura de la cara",
+        text: "Una <b>pirámide regular de base cuadrada</b> tiene lado <b>l = 24 m</b> y altura <b>H = 5 m</b>. Calcula la <b>altura de la cara lateral</b> h<sub>c</sub>.",
+        type: "numeric",
+        answer: 13,
+        unit: "m",
+        points: 2,
+        hint: "Forma un triángulo rectángulo con H y l/2. Pitágoras al rescate.",
+        diagram: () => svgPyramidH(24, 5),
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: "Mundo Real",
+    tagline: "Objetos cotidianos. La geometría sale del libro.",
+    color: "coral",
+    timePerProblem: 240, // 4 min
+    problems: [
+      {
+        id: "R2.1",
+        title: "La tienda de campaña",
+        text: "Una tienda de campaña con forma de <b>pirámide regular de base cuadrada</b> tiene lado <b>l = 3 m</b> y altura <b>H = 2 m</b>. ¿Cuántos m² de <b>lona impermeable</b> hacen falta para las 4 caras laterales?",
+        type: "numeric",
+        answer: 15,
+        unit: "m²",
+        points: 4,
+        hint: "Primero la altura de la cara lateral con Pitágoras (H y l/2), luego el área lateral.",
+        diagram: () => svgPyramid(3, null, "m", true),
+      },
+      {
+        id: "R2.2",
+        title: "La piscina",
+        text: "Una piscina con forma de <b>prisma recto de base cuadrada</b> tiene lado <b>l = 4 m</b> y profundidad <b>h = 2 m</b>. ¿Cuántos <b>litros de agua</b> caben? <i>(Recuerda: 1 m³ = 1000 L.)</i>",
+        type: "numeric",
+        answer: 32000,
+        unit: "L",
+        points: 4,
+        hint: "Volumen en m³ = l² × h. Luego multiplica por 1000 para pasar a litros.",
+        diagram: () => svgPrism(4, 2, "m"),
+      },
+      {
+        id: "R2.3",
+        title: "La caja de regalo",
+        text: "Una caja con tapa tiene forma de <b>prisma recto de base cuadrada</b>, con lado <b>l = 20 cm</b> y altura <b>h = 15 cm</b>. ¿Cuántos <b>cm² de cartón</b> hacen falta para construir <b>todas las caras</b> (4 paredes + base + tapa)?",
+        type: "numeric",
+        answer: 2000,
+        unit: "cm²",
+        points: 4,
+        hint: "Área total = 4 paredes (4·l·h) + 2 bases cuadradas (2·l²).",
+        diagram: () => svgPrism(20, 15, "cm"),
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: "Desafío Combinado",
+    tagline: "Aquí se separa el oro de la arena.",
+    color: "mint",
+    timePerProblem: 360, // 6 min
+    problems: [
+      {
+        id: "R3.1",
+        title: "La torre medieval",
+        text: "Una torre de castillo: <b>prisma de base cuadrada</b> (lado 6 m, altura 10 m) + <b>tejado piramidal</b> (lado 6 m, altura 4 m). Calcula la <b>superficie total exterior</b> (paredes del prisma + caras de la pirámide). No se cuenta el suelo ni la unión.",
+        type: "numeric",
+        answer: 300,
+        unit: "m²",
+        points: 5,
+        hint: "Prisma: 4×6×10 = 240. Pirámide: altura de la cara con √(4²+3²) = 5. Suma todo.",
+        diagram: () => svgTower(6, 10, 4),
+      },
+      {
+        id: "R3.2",
+        title: "Pieza arquitectónica",
+        text: "Una pieza decorativa de mármol está formada por un <b>prisma cuadrado</b> (lado 4 m, altura 6 m) con una <b>pirámide cuadrada</b> encima (lado 4 m, altura 3 m). ¿Cuál es su <b>volumen total</b>?",
+        type: "numeric",
+        answer: 112,
+        unit: "m³",
+        points: 5,
+        hint: "Prisma: l²·h = 96 m³. Pirámide: (l²·H)/3 = 16 m³. Suma ambos.",
+        diagram: () => svgTower(4, 6, 3),
+      },
+    ],
+  },
+  {
+    id: 4,
+    name: "Relámpago",
+    tagline: "Cinco preguntas. Cuestión de segundos.",
+    color: "purple",
+    timePerProblem: 90, // 1.5 min
+    problems: [
+      {
+        id: "R4.1",
+        title: "Conteo rápido",
+        text: "¿Cuántas <b>caras laterales</b> tiene un prisma de base pentagonal regular?",
+        type: "numeric",
+        answer: 5,
+        unit: "",
+        points: 3,
+        hint: "Tantas como lados tiene la base.",
+      },
+      {
+        id: "R4.2",
+        title: "Verdadero o falso",
+        text: "<i>«La altura de la cara lateral de una pirámide regular es siempre mayor que la altura de la pirámide.»</i>",
+        type: "truefalse",
+        answer: true,
+        points: 3,
+        hint: "La altura de la cara es la hipotenusa de un triángulo rectángulo cuyo cateto es la altura de la pirámide.",
+      },
+      {
+        id: "R4.3",
+        title: "Doble lado",
+        text: "Si <b>duplicas</b> el lado de un <b>cubo</b>, ¿<b>por cuánto se multiplica</b> su volumen?",
+        type: "numeric",
+        answer: 8,
+        unit: "",
+        points: 3,
+        hint: "V = l³. Si l → 2l, entonces V → (2l)³ = 8l³.",
+      },
+      {
+        id: "R4.4",
+        title: "Volumen exprés",
+        text: "Pirámide cuadrada: <b>l = 6 m</b>, <b>H = 5 m</b>. Volumen.",
+        type: "numeric",
+        answer: 60,
+        unit: "m³",
+        points: 3,
+        hint: "(l² × H) / 3.",
+      },
+      {
+        id: "R4.5",
+        title: "Contar aristas",
+        text: "¿Cuántas <b>aristas</b> tiene una <b>pirámide de base hexagonal</b>?",
+        type: "numeric",
+        answer: 12,
+        unit: "",
+        points: 3,
+        hint: "6 aristas en la base + 6 que van desde cada vértice de la base hasta el vértice superior.",
+      },
+    ],
+  },
+];
+
+const TOTAL_POINTS = ROUNDS.reduce((s, r) => s + r.problems.reduce((a, p) => a + p.points, 0), 0);
+
+/* ============================================================
+   SVG DIAGRAMS
+   ============================================================ */
+function svgPrism(l, h, unit){
+  return `
+  <svg viewBox="0 0 200 180" width="180" height="160">
+    <defs><linearGradient id="gp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4dd4e8" stop-opacity=".3"/>
+      <stop offset="100%" stop-color="#4dd4e8" stop-opacity=".05"/>
+    </linearGradient></defs>
+    <polygon points="40,150 100,170 160,150 160,30 100,50 40,30" fill="url(#gp)" stroke="#4dd4e8" stroke-width="1.5"/>
+    <polygon points="40,30 100,10 160,30 100,50" fill="#4dd4e833" stroke="#4dd4e8" stroke-width="1.5"/>
+    <line x1="100" y1="50" x2="100" y2="170" stroke="#4dd4e8" stroke-width="1" stroke-dasharray="3,3" opacity=".6"/>
+    <text x="180" y="95" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">${h}${unit}</text>
+    <text x="92" y="178" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">${l}${unit}</text>
+  </svg>`;
+}
+
+function svgPyramid(l, al, unit, hideApotem){
+  return `
+  <svg viewBox="0 0 200 180" width="180" height="160">
+    <defs><linearGradient id="gpy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5b94e" stop-opacity=".4"/>
+      <stop offset="100%" stop-color="#f5b94e" stop-opacity=".1"/>
+    </linearGradient></defs>
+    <polygon points="100,20 40,140 160,140" fill="url(#gpy)" stroke="#f5b94e" stroke-width="1.5"/>
+    <polygon points="40,140 100,160 160,140 100,120" fill="#f5b94e33" stroke="#f5b94e" stroke-width="1.5"/>
+    <line x1="100" y1="20" x2="100" y2="120" stroke="#f5b94e" stroke-dasharray="3,3" opacity=".7"/>
+    ${al && !hideApotem ? `<line x1="100" y1="20" x2="100" y2="140" stroke="#4dd4e8" stroke-width="1" opacity=".8"/>
+      <text x="105" y="80" fill="#4dd4e8" font-size="12" font-family="JetBrains Mono">hc=${al}${unit}</text>` : ''}
+    <text x="92" y="178" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">${l}${unit}</text>
+  </svg>`;
+}
+
+function svgPyramidH(l, h){
+  return `
+  <svg viewBox="0 0 200 180" width="180" height="160">
+    <polygon points="100,30 40,140 160,140" fill="#f5b94e33" stroke="#f5b94e" stroke-width="1.5"/>
+    <polygon points="40,140 100,160 160,140 100,120" fill="#f5b94e22" stroke="#f5b94e" stroke-width="1.5"/>
+    <line x1="100" y1="30" x2="100" y2="130" stroke="#4dd4e8" stroke-dasharray="3,3"/>
+    <text x="105" y="85" fill="#4dd4e8" font-size="12" font-family="JetBrains Mono">H=${h}m</text>
+    <text x="92" y="178" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">l=${l}m</text>
+  </svg>`;
+}
+
+function svgTriPrism(l, h){
+  return `
+  <svg viewBox="0 0 200 180" width="180" height="160">
+    <polygon points="50,150 110,150 80,90 80,30 140,30 110,90" fill="#7ee3a833" stroke="#7ee3a8" stroke-width="1.5"/>
+    <polygon points="50,150 80,90 140,30 110,90" fill="#7ee3a822" stroke="#7ee3a8" stroke-width="1.5"/>
+    <line x1="110" y1="150" x2="110" y2="90" stroke="#7ee3a8" stroke-dasharray="3,3" opacity=".6"/>
+    <text x="55" y="170" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">l=${l}m</text>
+    <text x="145" y="95" fill="#e8e3d4" font-size="13" font-family="JetBrains Mono">h=${h}m</text>
+  </svg>`;
+}
+
+function svgHexPrism(l, h){
+  return `
+  <svg viewBox="0 0 200 200" width="180" height="170">
+    <polygon points="60,160 100,180 140,160 140,60 100,80 60,60" fill="#ff6b5b33" stroke="#ff6b5b" stroke-width="1.5"/>
+    <polygon points="60,60 80,40 120,40 140,60 120,80 80,80" fill="#ff6b5b22" stroke="#ff6b5b" stroke-width="1.5"/>
+    <line x1="100" y1="80" x2="100" y2="180" stroke="#ff6b5b" stroke-dasharray="3,3" opacity=".5"/>
+    <text x="148" y="120" fill="#e8e3d4" font-size="12" font-family="JetBrains Mono">h=${h}m</text>
+    <text x="72" y="195" fill="#e8e3d4" font-size="12" font-family="JetBrains Mono">l=${l}m</text>
+  </svg>`;
+}
+
+function svgAquarium(l, h){
+  return `
+  <svg viewBox="0 0 200 180" width="180" height="160">
+    <polygon points="40,140 100,160 160,140 160,60 100,80 40,60" fill="#4dd4e833" stroke="#4dd4e8" stroke-width="1.5"/>
+    <polygon points="40,60 100,40 160,60 100,80" fill="none" stroke="#4dd4e8" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <text x="170" y="105" fill="#e8e3d4" font-size="11" font-family="JetBrains Mono">${h}cm</text>
+    <text x="80" y="178" fill="#e8e3d4" font-size="11" font-family="JetBrains Mono">${l}cm</text>
+  </svg>`;
+}
+
+function svgTower(l, h, hp){
+  return `
+  <svg viewBox="0 0 200 220" width="180" height="200">
+    <polygon points="60,170 100,190 140,170 140,80 100,100 60,80" fill="#4dd4e833" stroke="#4dd4e8" stroke-width="1.5"/>
+    <polygon points="60,80 100,60 140,80 100,100" fill="none" stroke="#4dd4e8" stroke-width="1" stroke-dasharray="3,3"/>
+    <polygon points="60,80 100,30 140,80" fill="#f5b94e44" stroke="#f5b94e" stroke-width="1.5"/>
+    <polygon points="100,30 140,80 100,100 60,80" fill="#f5b94e22" stroke="#f5b94e" stroke-width="1"/>
+    <text x="148" y="130" fill="#e8e3d4" font-size="11" font-family="JetBrains Mono">${h}m</text>
+    <text x="148" y="55" fill="#f5b94e" font-size="11" font-family="JetBrains Mono">${hp}m</text>
+    <text x="80" y="208" fill="#e8e3d4" font-size="11" font-family="JetBrains Mono">${l}m</text>
+  </svg>`;
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  screen: "intro",
+  team: "",
+  group: "",
+  roundIdx: 0,
+  problemIdx: 0,
+  scores: [0, 0, 0, 0],
+  attempts: 0,
+  hintShown: false,
+  problemTimer: null,
+  timerSecsLeft: 0,
+  problemFinished: false,
+};
+
+/* ============================================================
+   AUDIO (Web Audio API beeps)
+   ============================================================ */
+let audioCtx;
+function tone(freq, dur=0.15, type="sine", vol=0.15){
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, audioCtx.currentTime);
+    g.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+const sfx = {
+  correct: () => { tone(660, .12); setTimeout(()=>tone(880, .15), 100); setTimeout(()=>tone(1320, .2), 220); },
+  wrong:   () => { tone(220, .2, "sawtooth", .1); setTimeout(()=>tone(180, .25, "sawtooth", .1), 150); },
+  click:   () => tone(440, .05, "square", .05),
+  tick:    () => tone(800, .03, "square", .03),
+  fanfare: () => { [523, 659, 784, 1047].forEach((f,i)=>setTimeout(()=>tone(f, .25, "sine", .12), i*150)); },
+  unlock:  () => { tone(440, .1); setTimeout(()=>tone(660, .15), 80); },
+};
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const $stage = document.getElementById("stage");
+const $hud   = document.getElementById("hud");
+
+function render(){
+  clearTimer();
+  $stage.innerHTML = "";
+  if (state.screen === "intro")          renderIntro();
+  else if (state.screen === "map")       renderMap();
+  else if (state.screen === "roundIntro")renderRoundIntro();
+  else if (state.screen === "problem")   renderProblem();
+  else if (state.screen === "roundEnd")  renderRoundEnd();
+  else if (state.screen === "final")     renderFinal();
+  updateHud();
+}
+
+function updateHud(){
+  if (state.screen === "intro" || state.screen === "final"){
+    $hud.classList.add("hidden");
+    return;
+  }
+  $hud.classList.remove("hidden");
+  document.getElementById("hudTeam").textContent =
+    state.team + (state.group ? " · " + state.group : "");
+  document.getElementById("hudScore").textContent =
+    state.scores.reduce((a,b)=>a+b,0) + " / " + TOTAL_POINTS;
+  // Progress dots
+  const trail = document.getElementById("progressTrail");
+  trail.innerHTML = ROUNDS.map((_, i) => {
+    let cls = "trail-dot";
+    if (i < state.roundIdx) cls += " done";
+    else if (i === state.roundIdx) cls += " current";
+    return `<div class="${cls}" title="Ronda ${i+1}"></div>`;
+  }).join("");
+}
+
+/* ---------- INTRO ---------- */
+function renderIntro(){
+  $stage.innerHTML = `
+    <div class="stage-inner intro-wrap">
+      <svg class="pyramid-art" viewBox="0 0 200 160">
+        <defs>
+          <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f5d878"/>
+            <stop offset="100%" stop-color="#b07820"/>
+          </linearGradient>
+        </defs>
+        <polygon points="100,15 30,140 170,140" fill="url(#goldGrad)" stroke="#f5b94e" stroke-width="2"/>
+        <polygon points="100,15 170,140 130,150 100,100" fill="#00000033"/>
+        <line x1="100" y1="15" x2="100" y2="140" stroke="#fff5d8" stroke-width="1" stroke-dasharray="2,4" opacity=".6"/>
+      </svg>
+      <div class="intro-eyebrow">3.º ESO · Áreas laterales</div>
+      <h1 class="intro-title">GEOMÉTRICA</h1>
+      <div class="intro-sub">La Cámara Oculta · <span>Competición por parejas</span></div>
+
+      <form class="intro-form" onsubmit="event.preventDefault();startGame()">
+        <input class="field" id="teamInput" placeholder="Nombre del equipo o de la pareja" maxlength="40" required />
+        <div class="form-row">
+          <input class="field" id="groupInput" placeholder="Grupo (ej. 3.ºA)" maxlength="20" />
+        </div>
+      </form>
+
+      <div class="center-actions">
+        <button class="btn" onclick="startGame()">Empezar partida</button>
+        <button class="btn ghost" onclick="showRules()">Ver reglas</button>
+      </div>
+    </div>
+  `;
+  document.getElementById("teamInput").focus();
+}
+
+function showRules(){
+  alert(
+    "REGLAS\n\n" +
+    "• 4 cámaras (rondas) con dificultad creciente.\n" +
+    "• Cada problema tiene su propio cronómetro.\n" +
+    "• 2 intentos por problema: 1.er intento = puntos completos; 2.º intento = mitad.\n" +
+    "• Puedes pedir UNA pista por problema (cuesta la mitad de los puntos).\n" +
+    "• 45 puntos en total. ¡A por todas!"
+  );
+}
+
+function startGame(){
+  const team = document.getElementById("teamInput").value.trim();
+  if (!team){
+    document.getElementById("teamInput").focus();
+    return;
+  }
+  state.team  = team;
+  state.group = document.getElementById("groupInput").value.trim();
+  state.screen = "map";
+  sfx.click();
+  render();
+}
+
+/* ---------- MAP ---------- */
+function renderMap(){
+  const totalSoFar = state.scores.reduce((a,b)=>a+b,0);
+  $stage.innerHTML = `
+    <div class="stage-inner map-wrap">
+      <div class="map-header">
+        <div class="map-eyebrow">Mapa del templo</div>
+        <h2 class="map-title">Elige tu próxima cámara</h2>
+        <p class="map-text">Cada cámara guarda un reto geométrico. Resuelve los retos para avanzar. ${state.roundIdx > 0 ? `<br><strong style="color:var(--gold)">Llevas ${totalSoFar} / ${TOTAL_POINTS} puntos.</strong>` : ""}</p>
+      </div>
+
+      <div class="chambers">
+        ${ROUNDS.map((r, i) => {
+          const status = i < state.roundIdx ? "done" :
+                         i === state.roundIdx ? "current" : "locked";
+          const total = r.problems.reduce((s,p)=>s+p.points,0);
+          return `
+            <div class="chamber r${i+1} ${status}" ${status === "current" ? `onclick="enterRound()"` : ""} style="${status === "current" ? "cursor:pointer" : ""}">
+              <div class="chamber-num">0${i+1}</div>
+              <div class="chamber-name">${r.name}</div>
+              <div class="chamber-desc">${r.tagline}</div>
+              <div class="chamber-meta">
+                <span>${r.problems.length} retos</span>
+                <span>${total} pts</span>
+                ${status === "done" ? `<span style="color:var(--mint)">+${state.scores[i]} pts</span>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="center-actions">
+        ${state.roundIdx < ROUNDS.length ?
+          `<button class="btn" onclick="enterRound()">Entrar en Cámara 0${state.roundIdx+1}</button>` :
+          `<button class="btn cyan" onclick="goFinal()">Ver resultado final</button>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function enterRound(){
+  if (state.roundIdx >= ROUNDS.length) return;
+  state.problemIdx = 0;
+  state.screen = "roundIntro";
+  sfx.unlock();
+  render();
+}
+
+/* ---------- ROUND INTRO ---------- */
+function renderRoundIntro(){
+  const r = ROUNDS[state.roundIdx];
+  const total = r.problems.reduce((s,p)=>s+p.points,0);
+  $stage.innerHTML = `
+    <div class="stage-inner round-intro">
+      <div class="round-num">CÁMARA 0${state.roundIdx+1}</div>
+      <div class="round-big">${r.name.toUpperCase()}</div>
+      <div class="round-tagline">${r.tagline}</div>
+      <div class="round-info-grid">
+        <div class="info-box">
+          <div class="info-box-num">${r.problems.length}</div>
+          <div class="info-box-label">Retos</div>
+        </div>
+        <div class="info-box">
+          <div class="info-box-num">${total}</div>
+          <div class="info-box-label">Puntos</div>
+        </div>
+        <div class="info-box">
+          <div class="info-box-num">${Math.round(r.timePerProblem/60*10)/10}'</div>
+          <div class="info-box-label">por reto</div>
+        </div>
+      </div>
+      <button class="btn" onclick="startRound()">¡A por ello!</button>
+    </div>
+  `;
+}
+
+function startRound(){
+  state.screen = "problem";
+  state.problemIdx = 0;
+  sfx.click();
+  render();
+}
+
+/* ---------- PROBLEM ---------- */
+function renderProblem(){
+  const r = ROUNDS[state.roundIdx];
+  const p = r.problems[state.problemIdx];
+  state.attempts = 0;
+  state.hintShown = false;
+  state.problemFinished = false;
+
+  $stage.innerHTML = `
+    <div class="stage-inner problem-wrap">
+      <div class="problem-header">
+        <div class="problem-id">CÁMARA <strong>0${state.roundIdx+1}</strong> · RETO <strong>${state.problemIdx+1}/${r.problems.length}</strong></div>
+        <div class="problem-points" id="pointsBadge">+${p.points} pts</div>
+      </div>
+
+      <div class="timer-bar-wrap">
+        <div class="timer-bar" id="timerBar" style="width:100%"></div>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-title">${p.title}</div>
+        <div class="problem-text">${p.text}</div>
+        ${p.diagram ? `<div class="problem-diagram">${p.diagram()}</div>` : ""}
+        <div id="hintSlot"></div>
+      </div>
+
+      <div class="answer-row">
+        ${ p.type === "numeric" ? `
+          <div class="answer-input-wrap">
+            <input class="answer-input" id="answerInput" type="text" inputmode="decimal" placeholder="Tu respuesta" autocomplete="off"/>
+            ${ p.unit ? `<div class="answer-unit">${p.unit}</div>` : "" }
+          </div>
+          <button class="submit-btn" id="submitBtn" onclick="submitAnswer()">Comprobar</button>
+        ` : `
+          <div class="tf-buttons" id="tfButtons">
+            <button onclick="selectTF(true)">VERDADERO</button>
+            <button onclick="selectTF(false)">FALSO</button>
+          </div>
+        `}
+      </div>
+
+      <div class="problem-controls">
+        <div class="attempts">Intento <span id="attemptCounter">1</span> de 2</div>
+        <button class="btn ghost" id="hintBtn" onclick="showHint()">💡 Pedir pista (–50% pts)</button>
+      </div>
+
+      <div id="feedbackSlot"></div>
+    </div>
+  `;
+  startTimer(r.timePerProblem);
+  const ai = document.getElementById("answerInput");
+  if (ai){
+    ai.focus();
+    ai.addEventListener("keydown", e => { if (e.key === "Enter") submitAnswer(); });
+  }
+}
+
+function showHint(){
+  if (state.hintShown || state.problemFinished) return;
+  const r = ROUNDS[state.roundIdx];
+  const p = r.problems[state.problemIdx];
+  state.hintShown = true;
+  document.getElementById("hintSlot").innerHTML = `<div class="hint-box">${p.hint}</div>`;
+  document.getElementById("hintBtn").disabled = true;
+  document.getElementById("hintBtn").textContent = "Pista usada";
+  // Update points badge to reflect penalty
+  const earnable = Math.ceil(p.points / 2);
+  document.getElementById("pointsBadge").textContent = `+${earnable} pts (con pista)`;
+  document.getElementById("pointsBadge").style.opacity = ".7";
+  sfx.click();
+}
+
+function selectTF(val){
+  if (state.problemFinished) return;
+  const btns = document.querySelectorAll("#tfButtons button");
+  btns.forEach(b => b.classList.remove("selected","v","f"));
+  btns[val ? 0 : 1].classList.add("selected", val ? "v" : "f");
+  evaluateAnswer(val);
+}
+
+function submitAnswer(){
+  if (state.problemFinished) return;
+  const ai = document.getElementById("answerInput");
+  const raw = (ai.value || "").replace(",", ".").trim();
+  if (!raw){ ai.focus(); return; }
+  const v = parseFloat(raw);
+  if (Number.isNaN(v)){
+    ai.classList.add("wrong");
+    setTimeout(()=>ai.classList.remove("wrong"), 500);
+    return;
+  }
+  evaluateAnswer(v);
+}
+
+function evaluateAnswer(userAns){
+  const r = ROUNDS[state.roundIdx];
+  const p = r.problems[state.problemIdx];
+  state.attempts++;
+
+  const correct = p.type === "truefalse"
+    ? (userAns === p.answer)
+    : Math.abs(userAns - p.answer) < Math.max(0.5, p.answer * 0.01);
+
+  const flash = document.getElementById("flash");
+  const ai = document.getElementById("answerInput");
+  const fbSlot = document.getElementById("feedbackSlot");
+
+  if (correct){
+    state.problemFinished = true;
+    let earned = p.points;
+    if (state.attempts === 2) earned = Math.ceil(earned / 2);
+    if (state.hintShown) earned = Math.ceil(earned / 2);
+    state.scores[state.roundIdx] += earned;
+
+    if (ai) ai.classList.add("correct");
+    flash.className = "flash correct show";
+    setTimeout(()=>flash.className="flash", 800);
+    sfx.correct();
+
+    fbSlot.innerHTML = `<div class="feedback-msg correct">¡Correcto! <span class="pts">+${earned} pts</span> ${state.attempts === 2 || state.hintShown ? "(parcial)" : ""}</div>`;
+
+    setTimeout(nextProblem, 1500);
+    updateHud();
+  } else {
+    if (ai) {
+      ai.classList.add("wrong");
+      setTimeout(()=>ai.classList.remove("wrong"), 500);
+    }
+    flash.className = "flash wrong show";
+    setTimeout(()=>flash.className="flash", 800);
+    sfx.wrong();
+
+    if (state.attempts >= 2){
+      state.problemFinished = true;
+      const correctTxt = p.type === "truefalse"
+        ? (p.answer ? "VERDADERO" : "FALSO")
+        : `${p.answer}${p.unit ? " " + p.unit : ""}`;
+      fbSlot.innerHTML = `<div class="feedback-msg wrong">Solución: <span class="pts">${correctTxt}</span></div>`;
+      setTimeout(nextProblem, 2200);
+    } else {
+      document.getElementById("attemptCounter").textContent = state.attempts + 1;
+      fbSlot.innerHTML = `<div class="feedback-msg wrong">Casi. Te queda 1 intento (medio puntaje).</div>`;
+      if (ai){ ai.value = ""; ai.focus(); }
+    }
+  }
+}
+
+function nextProblem(){
+  clearTimer();
+  const r = ROUNDS[state.roundIdx];
+  if (state.problemIdx + 1 < r.problems.length){
+    state.problemIdx++;
+    render();
+  } else {
+    state.screen = "roundEnd";
+    render();
+  }
+}
+
+/* ---------- TIMER ---------- */
+function startTimer(secs){
+  state.timerSecsLeft = secs;
+  const bar = document.getElementById("timerBar");
+  if (!bar) return;
+  const total = secs;
+  state.problemTimer = setInterval(() => {
+    state.timerSecsLeft--;
+    const pct = Math.max(0, (state.timerSecsLeft / total) * 100);
+    bar.style.width = pct + "%";
+    if (pct < 33) bar.classList.add("warn");
+    if (pct < 15){
+      bar.classList.remove("warn");
+      bar.classList.add("crit");
+      if (state.timerSecsLeft > 0 && state.timerSecsLeft <= 5) sfx.tick();
+    }
+    if (state.timerSecsLeft <= 0){
+      clearTimer();
+      timeOut();
+    }
+  }, 1000);
+}
+function clearTimer(){
+  if (state.problemTimer){ clearInterval(state.problemTimer); state.problemTimer = null; }
+}
+function timeOut(){
+  if (state.problemFinished) return;
+  state.problemFinished = true;
+  const r = ROUNDS[state.roundIdx];
+  const p = r.problems[state.problemIdx];
+  const correctTxt = p.type === "truefalse" ? (p.answer ? "VERDADERO":"FALSO") : `${p.answer}${p.unit ? " "+p.unit:""}`;
+  document.getElementById("feedbackSlot").innerHTML =
+    `<div class="feedback-msg wrong">⏱ Tiempo agotado. Solución: <span class="pts">${correctTxt}</span></div>`;
+  sfx.wrong();
+  setTimeout(nextProblem, 2200);
+}
+
+/* ---------- ROUND END ---------- */
+function renderRoundEnd(){
+  const r = ROUNDS[state.roundIdx];
+  const max = r.problems.reduce((s,p)=>s+p.points,0);
+  const got = state.scores[state.roundIdx];
+  const pct = got / max;
+  let stars = "★☆☆";
+  let title = "Cámara superada";
+  if (pct >= 0.9){ stars = "★★★"; title = "¡Cámara conquistada!"; sfx.fanfare(); }
+  else if (pct >= 0.6){ stars = "★★☆"; title = "Cámara superada"; sfx.unlock(); }
+  else if (pct > 0){ stars = "★☆☆"; title = "Cámara superada"; sfx.unlock(); }
+  else { stars = "☆☆☆"; title = "Cámara cerrada"; sfx.wrong(); }
+
+  state.roundIdx++;
+
+  $stage.innerHTML = `
+    <div class="stage-inner round-result">
+      <div class="round-num">CÁMARA 0${state.roundIdx} · ${r.name.toUpperCase()}</div>
+      <h2 class="result-title">${title}</h2>
+      <div class="stars" style="color:var(--gold)">${stars}</div>
+      <div class="result-score">${got}<span class="max"> / ${max}</span></div>
+      <div class="center-actions">
+        ${state.roundIdx < ROUNDS.length ?
+          `<button class="btn" onclick="state.screen='map';render()">Volver al mapa</button>` :
+          `<button class="btn cyan" onclick="goFinal()">Ver resultado final</button>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- FINAL ---------- */
+function goFinal(){ state.screen = "final"; render(); }
+
+function renderFinal(){
+  const total = state.scores.reduce((a,b)=>a+b,0);
+  const pct = total / TOTAL_POINTS;
+  let rank, rankColor;
+  if (pct >= 0.9){      rank = "ARQUITECTOS LEGENDARIOS"; rankColor = "var(--gold)"; }
+  else if (pct >= 0.75){rank = "MAESTROS CONSTRUCTORES";  rankColor = "var(--cyan)"; }
+  else if (pct >= 0.5){ rank = "EXPLORADORES VETERANOS";  rankColor = "var(--mint)"; }
+  else {                rank = "APRENDICES DEL TEMPLO";   rankColor = "var(--purple)"; }
+
+  $stage.innerHTML = `
+    <div class="stage-inner final-wrap">
+      <h1 class="final-title">${state.team}</h1>
+      <div class="final-sub">${state.group || "Misión completada"}</div>
+      <div class="final-total">${total}<span class="max"> / ${TOTAL_POINTS}</span></div>
+      <div class="final-rank" style="color:${rankColor}">${rank}</div>
+
+      <div class="final-breakdown">
+        ${ROUNDS.map((r,i) => {
+          const max = r.problems.reduce((s,p)=>s+p.points,0);
+          return `<div class="breakdown-row">
+            <span>Cámara 0${i+1} · ${r.name}</span>
+            <span>${state.scores[i]} / ${max}</span>
+          </div>`;
+        }).join("")}
+        <div class="breakdown-row">
+          <span>TOTAL</span><span>${total} / ${TOTAL_POINTS}</span>
+        </div>
+      </div>
+
+      <div class="center-actions">
+        <button class="btn" onclick="resetGame()">Otra partida</button>
+      </div>
+    </div>
+  `;
+  sfx.fanfare();
+  // confetti
+  if (pct >= 0.6){
+    const emojis = ["🏆","⭐","✨","💎","🎉"];
+    for (let i = 0; i < 30; i++){
+      setTimeout(()=>{
+        const c = document.createElement("div");
+        c.className = "confetti";
+        c.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+        c.style.left = Math.random()*100 + "%";
+        c.style.animationDelay = Math.random()*1 + "s";
+        c.style.animationDuration = (2 + Math.random()*2) + "s";
+        document.body.appendChild(c);
+        setTimeout(()=>c.remove(), 5000);
+      }, i*50);
+    }
+  }
+}
+
+function resetGame(){
+  state.screen = "intro";
+  state.team = "";
+  state.group = "";
+  state.roundIdx = 0;
+  state.problemIdx = 0;
+  state.scores = [0,0,0,0];
+  state.attempts = 0;
+  state.hintShown = false;
+  render();
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+render();
+</script>
+</body>
+</html>
